@@ -5,7 +5,7 @@ Bot ticket yang dijaga oleh Ashuna, karakter AI anime perempuan yang ceria,
 imut, dan ramah. Berbahasa Indonesia, outfit Korean style.
 
 Fitur:
-1. /setup-ticket (admin saja) - kirim panel ticket bergaya Ashuna
+1. /setup-ticket (admin saja) - kirim panel ticket bergaya Ashuna ke satu channel pilihan (isi opsi channel, atau kosongkan = channel ini); setup ulang akan memindahkan panel dan menghapus panel lama
 2. Kategori ticket: Bantuan, Laporan, Pembelian, Lainnya (tombol)
 3. Channel ticket pribadi - hanya pemilik ticket + staff yang bisa lihat
 4. Ashuna menyambut user di dalam ticket dan menjawab pertanyaan dulu
@@ -76,6 +76,7 @@ RATINGS_FILE = "ratings.json"
 CLOSED_FILE = "closed_tickets.json"
 QRIS_CONFIG_FILE = "qris_config.json"
 QRIS_FILE = "qris.png"
+PANEL_CONFIG_FILE = "panel_config.json"
 
 
 def _muat_list_json(path: str) -> list:
@@ -112,6 +113,22 @@ def muat_config_qris() -> dict:
 
 def simpan_config_qris(config: dict) -> None:
     with open(QRIS_CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+
+
+# --- Konfigurasi panel ticket (satu channel) ---
+def muat_config_panel() -> dict:
+    """Config panel per server: {guild_id: {"channel_id": int, "message_id": int}}."""
+    try:
+        with open(PANEL_CONFIG_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def simpan_config_panel(config: dict) -> None:
+    with open(PANEL_CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)
 
 
@@ -704,9 +721,22 @@ async def on_message(message: discord.Message):
 
 
 # ---------- Slash commands ----------
-@bot.tree.command(name="setup-ticket", description="Kirim panel ticket Ashuna ke channel ini (admin saja)")
+@bot.tree.command(name="setup-ticket", description="Kirim panel ticket Ashuna ke satu channel pilihan (admin saja)")
+@app_commands.describe(channel="Channel tempat panel ticket dipasang (kosongkan = channel ini)")
 @app_commands.checks.has_permissions(administrator=True)
-async def setup_ticket(interaction: discord.Interaction):
+async def setup_ticket(interaction: discord.Interaction, channel: discord.TextChannel | None = None):
+    target = channel or interaction.channel
+    # Kalau panel lama masih ada di channel lain, hapus supaya panel cuma ada di satu channel.
+    config = muat_config_panel()
+    lama = config.get(str(interaction.guild_id)) if interaction.guild_id else None
+    if lama and lama.get("message_id"):
+        try:
+            ch_lama = interaction.guild.get_channel(lama["channel_id"])
+            if ch_lama and ch_lama.id != target.id:
+                pesan_lama = await ch_lama.fetch_message(lama["message_id"])
+                await pesan_lama.delete()
+        except Exception:
+            pass
     embed = discord.Embed(
         title="🌙 Ashuna AI Ticket — Butuh Bantuan?",
         description=(
@@ -721,8 +751,16 @@ async def setup_ticket(interaction: discord.Interaction):
         color=discord.Color.pink(),
     )
     embed.set_footer(text="Ashuna AI Ticket Bot • dibuat dengan ♡")
-    await interaction.channel.send(embed=embed, view=PanelTicket())
-    await interaction.response.send_message("Panel ticket Ashuna dikirim~ ♡", ephemeral=True)
+    pesan = await target.send(embed=embed, view=PanelTicket())
+    if interaction.guild_id:
+        config[str(interaction.guild_id)] = {
+            "channel_id": target.id,
+            "message_id": pesan.id,
+        }
+        simpan_config_panel(config)
+    await interaction.response.send_message(
+        f"Panel ticket Ashuna dipasang di {target.mention}~ ♡", ephemeral=True
+    )
 
 
 @bot.tree.command(name="tutup", description="Tutup ticket ini dan simpan transkrip")

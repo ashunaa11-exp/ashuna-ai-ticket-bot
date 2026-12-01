@@ -64,7 +64,11 @@ klik kanan role/channel > Copy ID untuk mengisi `STAFF_ROLE_ID`,
 
 ## 3. Pakai di server
 
-- Di channel yang diinginkan, jalankan `/setup-ticket` (admin saja)
+- Jalankan `/setup-ticket` (admin saja) — isi opsi `channel` dengan channel yang
+  mau dipakai untuk panel (mis. `#tiket`), atau kosongkan supaya panel dipasang
+  di channel tempat command dijalankan. Panel hanya ada di satu channel:
+  kalau `/setup-ticket` dijalankan lagi dengan channel lain, panel lama
+  otomatis dihapus dan panel baru dipasang di channel yang baru.
 - User klik tombol kategori, channel ticket pribadi langsung dibuat dan
   Ashuna menyapa di dalamnya
 - `/tutup` atau tombol **Tutup Ticket** untuk menutup
