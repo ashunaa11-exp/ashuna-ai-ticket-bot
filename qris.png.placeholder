@@ -1,0 +1,22 @@
+FILE INI HANYA PENJELASAN — BUKAN GAMBAR QR ASLI.
+
+Cara memasang kode QR pembayaran (QRIS) yang asli:
+
+PILIHAN 1 (paling mudah, tanpa edit file):
+  Di Discord, admin jalankan perintah /set-qris lalu lampirkan gambar
+  QRIS, atau isi URL gambarnya. Bot menyimpan pilihan itu ke
+  qris_config.json dan /qris langsung menampilkan QR tersebut.
+  Untuk menghapusnya: /hapus-qris
+
+PILIHAN 2 (file lokal):
+  Hapus file ini, lalu letakkan gambar QRIS ASLI milikmu di folder ini
+  dengan nama persis: qris.png
+  - Format PNG (JPG juga bisa, tapi namanya tetap qris.png)
+  - Bentuk kotak (square), gambar QR-nya jelas dan tidak terpotong
+  - Maksimal 5 MB
+
+PILIHAN 3 (URL):
+  Isi QRIS_IMAGE_URL di file .env dengan alamat URL gambar QRIS milikmu.
+
+JANGAN memakai QR orang lain atau QR palsu — pembayaran akan masuk
+ke pemilik QR tersebut. Bot TIDAK PERNAH membuat QR pembayaran sendiri.
