@@ -69,6 +69,12 @@ klik kanan role/channel > Copy ID untuk mengisi `STAFF_ROLE_ID`,
   di channel tempat command dijalankan. Panel hanya ada di satu channel:
   kalau `/setup-ticket` dijalankan lagi dengan channel lain, panel lama
   otomatis dihapus dan panel baru dipasang di channel yang baru.
+- Atur channel riwayat dengan `/set-log-channel channel:#riwayat-ticket`
+  (admin saja). Setiap ticket ditutup, transkrip .txt-nya dikirim ke channel
+  itu (lengkap dengan nama pemilik, kategori, dan staff yang menangani).
+  Jalankan `/set-log-channel` tanpa isi channel untuk melihat pengaturan
+  sekarang. Kalau belum diatur, transkrip hanya tersimpan sebagai file dan
+  dikirim lewat DM ke pemilik ticket.
 - User klik tombol kategori, channel ticket pribadi langsung dibuat dan
   Ashuna menyapa di dalamnya
 - `/tutup` atau tombol **Tutup Ticket** untuk menutup

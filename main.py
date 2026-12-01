@@ -11,7 +11,8 @@ Fitur:
 4. Ashuna menyambut user di dalam ticket dan menjawab pertanyaan dulu
    (OpenAI kalau OPENAI_API_KEY diisi, kalau tidak pakai jawaban dari
    faq.json + persona.json, gratis tanpa API key)
-5. Tutup ticket + simpan transkrip .txt di transcripts/
+5. Tutup ticket + simpan transkrip .txt di transcripts/ dan kirim ke channel
+   riwayat yang diatur lewat /set-log-channel (atau env LOG_CHANNEL_ID)
    (tombol Tutup Ticket atau /tutup)
 6. /tambah @user - tambahkan orang ke ticket (staff saja)
 7. /tanya <pertanyaan> - tanya apa saja ke Ashuna
@@ -77,6 +78,7 @@ CLOSED_FILE = "closed_tickets.json"
 QRIS_CONFIG_FILE = "qris_config.json"
 QRIS_FILE = "qris.png"
 PANEL_CONFIG_FILE = "panel_config.json"
+LOG_CONFIG_FILE = "log_config.json"
 
 
 def _muat_list_json(path: str) -> list:
@@ -130,6 +132,37 @@ def muat_config_panel() -> dict:
 def simpan_config_panel(config: dict) -> None:
     with open(PANEL_CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)
+
+
+# --- Konfigurasi channel riwayat (log transkrip) ---
+def muat_config_log() -> dict:
+    """Config channel riwayat per server: {guild_id: {"channel_id": int}}."""
+    try:
+        with open(LOG_CONFIG_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def simpan_config_log(config: dict) -> None:
+    with open(LOG_CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+
+
+def channel_log_aktif(guild: discord.Guild | None) -> discord.TextChannel | None:
+    """Channel riwayat aktif: config /set-log-channel dulu, lalu env LOG_CHANNEL_ID."""
+    if guild is None:
+        return None
+    config = muat_config_log()
+    entri = config.get(str(guild.id))
+    if entri and entri.get("channel_id"):
+        ch = guild.get_channel(entri["channel_id"])
+        if ch:
+            return ch
+    if LOG_CHANNEL_ID:
+        return guild.get_channel(LOG_CHANNEL_ID)
+    return None
 
 
 def sumber_qris_aktif() -> tuple[str | None, str | None]:
@@ -419,13 +452,14 @@ async def tutup_ticket(channel: discord.TextChannel):
         _simpan_list_json(CLOSED_FILE, tertutup)
     try:
         path = await buat_transkrip(channel)
-        if LOG_CHANNEL_ID:
-            log = channel.guild.get_channel(LOG_CHANNEL_ID)
-            if log:
-                await log.send(
-                    f"Ticket ditutup: **#{channel.name}**",
-                    file=discord.File(path),
-                )
+        log = channel_log_aktif(channel.guild)
+        if log:
+            info = f"Ticket ditutup: **#{channel.name}**"
+            if data:
+                info += f"\n👤 Pemilik: <@{data['owner_id']}> • 📂 Kategori: {data.get('category', '?')}"
+                if data.get("staff_id"):
+                    info += f" • 🛡️ Staff: <@{data['staff_id']}>"
+            await log.send(info, file=discord.File(path))
         if data:
             try:
                 owner = await channel.guild.fetch_member(data["owner_id"])
@@ -760,6 +794,34 @@ async def setup_ticket(interaction: discord.Interaction, channel: discord.TextCh
         simpan_config_panel(config)
     await interaction.response.send_message(
         f"Panel ticket Ashuna dipasang di {target.mention}~ ♡", ephemeral=True
+    )
+
+
+@bot.tree.command(name="set-log-channel", description="Atur channel riwayat transkrip ticket (admin saja)")
+@app_commands.describe(channel="Channel tempat riwayat ticket dikirim (kosongkan = lihat pengaturan sekarang)")
+@app_commands.checks.has_permissions(administrator=True)
+async def set_log_channel(interaction: discord.Interaction, channel: discord.TextChannel | None = None):
+    config = muat_config_log()
+    if channel is None:
+        log = channel_log_aktif(interaction.guild)
+        if log:
+            await interaction.response.send_message(
+                f"Channel riwayat ticket saat ini: {log.mention} ♡", ephemeral=True
+            )
+        else:
+            await interaction.response.send_message(
+                "Belum ada channel riwayat yang diatur. Jalankan `/set-log-channel` "
+                "dengan memilih channel, misal `#riwayat-ticket`~",
+                ephemeral=True,
+            )
+        return
+    if interaction.guild_id:
+        config[str(interaction.guild_id)] = {"channel_id": channel.id}
+        simpan_config_log(config)
+    await interaction.response.send_message(
+        f"Channel riwayat ticket diatur ke {channel.mention}~ ♡\n"
+        "Setiap ticket yang ditutup, transkripnya akan dikirim ke sana.",
+        ephemeral=True,
     )
 
 
